@@ -409,9 +409,6 @@ def test_render_without_deletes_whole_lines_and_keeps_the_rest(tmp_path):
         "GIT_CONFIG_COUNT",
         "GIT_CONFIG_KEY_0",
         "GIT_CONFIG_VALUE_0",
-        "PAGER",
-        "EDITOR",
-        "VISUAL",
     ],
 )
 def test_variables_that_run_code_in_a_bound_command_are_flagged(name):
@@ -419,3 +416,12 @@ def test_variables_that_run_code_in_a_bound_command_are_flagged(name):
 
     assert code_injection_variables({name: "x", "PATH": "/bin"}) == [name]
     assert code_injection_variables({name.lower(): "x"}) == [name.lower()]
+
+
+def test_variables_most_shells_export_are_not_flagged():
+    # PAGER, EDITOR and VISUAL are set in most interactive shells; refusing
+    # them would block bound items for nearly everyone (docs/USAGE.md).
+    from floorvault.agentenv import code_injection_variables
+
+    common = {"PATH": "/bin", "HOME": "/home/u", "PAGER": "less", "EDITOR": "vi", "VISUAL": "vi"}
+    assert code_injection_variables(common) == []

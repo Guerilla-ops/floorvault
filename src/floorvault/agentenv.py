@@ -149,10 +149,10 @@ CODE_INJECTION_ENV_NAMES = frozenset(
         "GIT_CONFIG_SYSTEM",
         "GIT_CONFIG_PARAMETERS",
         "GIT_CONFIG_COUNT",
-        # Fallback pager/editor commands used by Git and other CLI tools.
-        "PAGER",
-        "EDITOR",
-        "VISUAL",
+        # PAGER, EDITOR and VISUAL are left out on purpose: most shells export
+        # them, so listing them would refuse bound items for nearly everyone,
+        # including agents that never start a pager or editor. Git's own
+        # GIT_PAGER and GIT_EDITOR above are rarely set and stay listed.
     }
 )
 CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
