@@ -35,9 +35,11 @@ _DIR = Path(tempfile.mkdtemp(prefix="floorvault-fuzz-parsers-"))
 atexit.register(shutil.rmtree, _DIR, ignore_errors=True)
 _ENV = _DIR / "fuzz.env"
 
-_VAULT = _DIR / "vault"
+# A binding record names its vault in the file, and the corpus is built in one
+# process and replayed in another, so the vault identity must not be the random
+# temporary directory above. The path need not exist: the record only compares it.
+_VAULT = Path(os.sep) / "floorvault-fuzz-vault"
 _STATE = _DIR / "state"
-_VAULT.mkdir(exist_ok=True)
 _STATE.mkdir(exist_ok=True)
 _RECORD = BindingRecord(_VAULT, _STATE)
 
@@ -121,25 +123,20 @@ _DISPATCH = (_unwrap, _record, _anchor, _env)
 
 
 def seed_inputs() -> list[bytes]:
-    import json
-
-    record = json.dumps(
-        {
-            "format": "fv-freshness-anchor-1",
-            "committed": "00" * 32,
-            "pending": None,
-            "mac": "00" * 32,
-        }
-    ).encode()
-    bindings = json.dumps(
-        {"format": "fv-bindings-1", "vault": str(_VAULT), "items": {"a": "b"}}
-    ).encode()
+    # Seeds come from the real encoders, so each one reaches the parser it names:
+    # an authentic anchor record, its empty-pending tamper (refused as malformed
+    # by the length check, FV-02), and a binding record for this fixture's vault.
+    zero = bytes(32)
+    anchor = _ANCHOR._encode_record(zero, None)
+    with_pending = _ANCHOR._encode_record(zero, zero)
+    bindings = _RECORD._encode({"a": "b"})
     return [
         b"\x00" + bytes([15, 1, 1]) + bytes(PAYLOAD_BYTES),
         b"\x01" + bindings,
         b"\x01" + b"not json",
-        b"\x02" + record,
-        b"\x02" + record.replace(b'"pending":null', b'"pending":""'),
+        b"\x02" + anchor,
+        b"\x02" + with_pending,
+        b"\x02" + anchor.replace(b'"pending":null', b'"pending":""'),
         b"\x03A=1\nexport B='two'\n# comment\n",
         b"\x03BAD LINE\nA==\n\n",
         b"\x04unhandled-selector",

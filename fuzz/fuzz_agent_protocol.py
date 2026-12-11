@@ -19,7 +19,9 @@ from floorvault.key_agent import AgentError, _coordinates, _recv, _unb64
 
 
 def seed_inputs() -> list[bytes]:
-    def frame(obj: object, limit: int = 8) -> bytes:
+    # The selector is one byte, so the cap is at most 256; the largest seed body is
+    # well under that. A small selector cap refuses every seed as oversized.
+    def frame(obj: object, limit: int = 255) -> bytes:
         body = json.dumps(obj).encode()
         return bytes([limit]) + struct.pack(">I", len(body)) + body
 

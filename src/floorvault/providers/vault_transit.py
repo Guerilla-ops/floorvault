@@ -110,7 +110,17 @@ def _require_vault_addr(vault_addr: str) -> None:
             "vault_addr must be an https:// URL; plain HTTP cannot carry "
             "a token that unwraps the master key"
         )
-    if parts.username is not None or parts.password is not None or parts.query or parts.fragment:
+    # A bare "?" or "#" is a delimiter even with nothing after it: urlparse reports
+    # an empty query or fragment, and the API path would be appended to it
+    # (https://host/?/v1/...), so the check reads the address text as well.
+    if (
+        parts.username is not None
+        or parts.password is not None
+        or parts.query
+        or parts.fragment
+        or "?" in vault_addr
+        or "#" in vault_addr
+    ):
         raise ValueError("vault_addr must not carry userinfo, a query or a fragment")
 
 

@@ -151,6 +151,10 @@ def test_a_nested_transit_mount_is_accepted(tmp_path):
         "https://user:pass@vault.example.test",
         "https://vault.example.test/?q=1",
         "https://vault.example.test/#frag",
+        # empty delimiters: urlparse sees no query or fragment, the path would be appended to them
+        "https://vault.example.test/?",
+        "https://vault.example.test/#",
+        "https://@vault.example.test",
         "http://vault.example.test",
     ],
 )
