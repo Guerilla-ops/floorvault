@@ -944,7 +944,16 @@ def test_a_symlink_to_the_bound_program_does_not_match(tmp_path, base_env, store
 
 
 @pytest.mark.parametrize(
-    "name", ["NODE_OPTIONS", "LD_PRELOAD", "PYTHONPATH", "DYLD_INSERT_LIBRARIES"]
+    "name",
+    [
+        "NODE_OPTIONS",
+        "LD_PRELOAD",
+        "PYTHONPATH",
+        "DYLD_INSERT_LIBRARIES",
+        # the token of a bound item would reach this helper in the child's environment
+        "GIT_SSH_COMMAND",
+        "GIT_CONFIG_COUNT",
+    ],
 )
 def test_code_injection_variable_blocks_bound_items_only(tmp_path, base_env, store, name):
     env = _bound_env(base_env)
