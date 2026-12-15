@@ -131,9 +131,31 @@ CODE_INJECTION_ENV_NAMES = frozenset(
         "NPM_CONFIG_NODE_OPTIONS",
         "NPM_CONFIG_SCRIPT_SHELL",
         "NPM_CONFIG_PREFIX",
+        # Git variables that execute commands, load hooks/helpers, or inject
+        # config (e.g. core.sshCommand, core.pager, credential.helper, aliases).
+        "GIT_SSH",
+        "GIT_SSH_COMMAND",
+        "GIT_PROXY_COMMAND",
+        "GIT_ASKPASS",
+        "SSH_ASKPASS",
+        "GIT_EDITOR",
+        "GIT_SEQUENCE_EDITOR",
+        "GIT_PAGER",
+        "GIT_EXTERNAL_DIFF",
+        "GIT_EXEC_PATH",
+        "GIT_TEMPLATE_DIR",
+        "GIT_CONFIG",
+        "GIT_CONFIG_GLOBAL",
+        "GIT_CONFIG_SYSTEM",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+        # PAGER, EDITOR and VISUAL are left out on purpose: most shells export
+        # them, so listing them would refuse bound items for nearly everyone,
+        # including agents that never start a pager or editor. Git's own
+        # GIT_PAGER and GIT_EDITOR above are rarely set and stay listed.
     }
 )
-CODE_INJECTION_ENV_PREFIXES = ("DYLD_",)
+CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
 
 _ITEM_ID = r"[A-Za-z0-9._-]{1,128}"
 _REF = re.compile(

@@ -1949,6 +1949,21 @@ MUTATIONS: tuple[Mutation, ...] = (
         "code_injection_variables(env)  # MUTANT",
         "LD_PRELOAD=fv:x no longer blocks a bound item: the reference sets the variable unchecked",
     ),
+    # Git variables that run commands or inject config (#155).
+    Mutation(
+        "GIT-1",
+        "src/floorvault/agentenv.py",
+        '        "GIT_SSH_COMMAND",\n',
+        "",
+        "GIT_SSH_COMMAND no longer blocks a bound item: git push runs any command it names",
+    ),
+    Mutation(
+        "GIT-2",
+        "src/floorvault/agentenv.py",
+        'CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")',
+        'CODE_INJECTION_ENV_PREFIXES = ("DYLD_",)  # MUTANT',
+        "GIT_CONFIG_KEY_n/GIT_CONFIG_VALUE_n no longer block a bound item: core.sshCommand can be set",
+    ),
     Mutation(
         "AUD-25",
         "src/floorvault/agent_cli.py",
