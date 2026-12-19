@@ -1638,6 +1638,20 @@ MUTATIONS: tuple[Mutation, ...] = (
         "Removing the last command line silently unbinds the item for every command",
     ),
     Mutation(
+        "BIND-8",
+        "src/floorvault/agentenv.py",
+        '        "GIT_SSH_COMMAND",\n',
+        "        # MUTANT: GIT_SSH_COMMAND not refused\n",
+        "Git runs an attacker's helper with the bound token in its environment: GIT_SSH_COMMAND is not refused",
+    ),
+    Mutation(
+        "BIND-9",
+        "src/floorvault/agentenv.py",
+        'CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG")',
+        'CODE_INJECTION_ENV_PREFIXES = ("DYLD_",)  # MUTANT',
+        "Git config injected through GIT_CONFIG_COUNT / GIT_CONFIG_KEY_n is not refused for a bound command",
+    ),
+    Mutation(
         "SR-1",
         "src/floorvault/agent_cli.py",
         "    if _store_for(args, writes=True).remove_item(args.item_id):",

@@ -391,6 +391,17 @@ def test_render_without_deletes_whole_lines_and_keeps_the_rest(tmp_path):
         "OPENSSL_CONF",
         "OPENSSL_MODULES",
         "OPENSSL_ENGINES",
+        # git runs a program or reads config from these, in the child's environment
+        "GIT_SSH_COMMAND",
+        "GIT_ASKPASS",
+        "GIT_EXEC_PATH",
+        "GIT_PAGER",
+        "GIT_DIR",
+        "GIT_SSL_CAINFO",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_KEY_0",
+        "GIT_CONFIG_VALUE_0",
+        "GIT_CONFIG_GLOBAL",
     ],
 )
 def test_variables_that_run_code_in_a_bound_command_are_flagged(name):
