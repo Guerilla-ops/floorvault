@@ -1632,6 +1632,26 @@ def test_a_peer_uid_above_two_to_the_31_is_read_as_itself():
     assert key_agent.peer_credentials(Peer()) == (4321, 3_000_000_000)
 
 
+def test_a_darwin_xucred_of_another_layout_is_refused(monkeypatch):
+    """FV-08: cr_uid is read at a fixed offset of xucred, so an unknown cr_version
+    (another layout) is refused rather than read as a uid. Version 0 is accepted.
+    The darwin branch is forced, so this runs on every platform."""
+
+    class Peer:
+        def __init__(self, version):
+            self.version = version
+
+        def getsockopt(self, level, option, size):
+            if (level, option, size) == (0, 1, 76):  # LOCAL_PEERCRED
+                return struct.pack("II", self.version, 501) + bytes(64)
+            raise OSError("LOCAL_PEERPID is not asked for in this test")
+
+    monkeypatch.setattr(key_agent.sys, "platform", "darwin")
+    assert key_agent.peer_credentials(Peer(0)) == (None, 501)
+    with pytest.raises(key_agent.AgentError, match="xucred version 1"):
+        key_agent.peer_credentials(Peer(1))
+
+
 def test_a_lock_wait_with_a_timeout_ends_at_the_timeout(base):
     """A stopped or hung holder must not hang a caller that asked for a bound."""
     path = base / "held.lock"

@@ -131,9 +131,35 @@ CODE_INJECTION_ENV_NAMES = frozenset(
         "NPM_CONFIG_NODE_OPTIONS",
         "NPM_CONFIG_SCRIPT_SHELL",
         "NPM_CONFIG_PREFIX",
+        # Git runs the program a variable names in place of a helper, and reads
+        # configuration from the environment: GIT_SSH_COMMAND runs with the
+        # child's variables, token included, and GIT_CONFIG_COUNT with
+        # GIT_CONFIG_KEY_<n>/GIT_CONFIG_VALUE_<n> injects config directly (see
+        # the GIT_CONFIG prefix below). Proxy settings are left alone, as above;
+        # the CA settings that would let a proxy read a token are refused.
+        "GIT_SSH",
+        "GIT_SSH_COMMAND",
+        "GIT_ASKPASS",
+        "GIT_PROXY_COMMAND",
+        "GIT_EXTERNAL_DIFF",
+        "GIT_PAGER",
+        "GIT_EDITOR",
+        "GIT_EXEC_PATH",
+        "GIT_TEMPLATE_DIR",
+        # Which repository, worktree and object store git uses; config and
+        # hooks are read from there.
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_SSL_CAINFO",
+        "GIT_SSL_CAPATH",
+        "GIT_SSL_NO_VERIFY",
     }
 )
-CODE_INJECTION_ENV_PREFIXES = ("DYLD_",)
+# Every GIT_CONFIG* name is a configuration source for git (GIT_CONFIG_COUNT,
+# GIT_CONFIG_KEY_<n>, GIT_CONFIG_VALUE_<n>, GIT_CONFIG_PARAMETERS, GIT_CONFIG_GLOBAL,
+# GIT_CONFIG_SYSTEM, GIT_CONFIG_NOSYSTEM, and GIT_CONFIG itself).
+CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG")
 
 _ITEM_ID = r"[A-Za-z0-9._-]{1,128}"
 _REF = re.compile(
