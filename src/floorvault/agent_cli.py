@@ -17,7 +17,8 @@ Rules this module keeps:
   command's own exit status.
 * An item bound with ``secrets allow`` resolves only for one of its exact
   command lines, and not while a code-loading variable such as
-  ``LD_PRELOAD`` is set. A guardrail, not a boundary against the same user.
+  ``LD_PRELOAD`` is set; the command then starts without the variables that
+  name an editor, pager or askpass program. A guardrail, not a boundary against the same user.
 * No ``secrets`` command prints a secret value. That is a convenience rule, not
   a control: ``run`` is the one path out of the vault, and whatever it starts
   can print what it receives (``floorvault run -e X=fv:id -- printenv X``).
@@ -30,6 +31,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import getpass
+import hmac
 import json
 import os
 import re
@@ -62,6 +64,7 @@ from .agentenv import (
     render_env_file,
     render_env_file_without,
     resolve,
+    without_helper_programs,
 )
 from .binding_record import (
     STATE_DIR_ENV,
@@ -707,8 +710,11 @@ def _check_bindings(
     require_binding: bool = True,
     record: Optional[BindingRecord] = None,
     require_record: bool = False,
-) -> bool:
-    """Enforce per-item command allowlists. Returns False after reporting.
+) -> Optional[list[str]]:
+    """Enforce per-item command allowlists.
+
+    Returns the ids of the items that are bound, or None after reporting why
+    nothing may be resolved.
 
     A binding lives in vault.db, so whoever can write that file can clear it,
     or write back an older sealed one, without the key (RUN-9, #97). Two checks
@@ -749,10 +755,10 @@ def _check_bindings(
             changed = record.check(fingerprints, refuse_lost=require_record)
         except BindingRecordLost:
             _err(prog, _record_lost_message(record, refused=True))
-            return False
+            return None
         except BindingRecordError as exc:
             _err(prog, str(exc))
-            return False
+            return None
         if record.lost_on_last_update:
             _err(prog, "warning: " + _record_lost_message(record, refused=False))
         for item_id in changed:
@@ -787,7 +793,7 @@ def _check_bindings(
             )
     for problem in problems:
         _err(prog, problem)
-    return not problems
+    return None if problems else bound
 
 
 def _prepare_environment(
@@ -847,7 +853,7 @@ def _prepare_environment(
         _err(prog, f"cannot open vault ({type(exc).__name__})")
         return None, RUN_FAILED
     try:
-        if not _check_bindings(
+        bound = _check_bindings(
             store,
             refs,
             env,
@@ -856,7 +862,8 @@ def _prepare_environment(
             require_binding=_binding_required(args, os.environ),
             record=record,
             require_record=_env_flag(os.environ, REQUIRE_RECORD_ENV),
-        ):
+        )
+        if bound is None:
             return None, RUN_FAILED
         values = resolve(store, refs)
     except AgentEnvError as exc:
@@ -872,6 +879,9 @@ def _prepare_environment(
         # A copy of the key under any other name (from a key file or a sealed credential).
         env = {name: value for name, value in env.items() if value.strip().lower() != key_hex}
     env.update(values)
+    if bound:
+        # After the references are filled in, so EDITOR=fv:x is left out as well.
+        env = without_helper_programs(env)
     return env, 0
 
 
@@ -2108,7 +2118,7 @@ def _protect_rotate_steps(args, prog: str, vault_dir: Path, *, staged: bool) -> 
     passphrase_custody.publish_staged_key(vault_dir, phrase)
     removed = passphrase_custody.remove_replaced_custody(vault_dir)
     check = passphrase_custody.read_key(vault_dir, phrase)
-    if check != new_key:
+    if check is None or not hmac.compare_digest(check, new_key):
         raise StoreUnavailable(f"{vault_dir}: the wrapped key does not match the new key")
     _protect_report(prog, vault_dir, removed, old, len(items))
     if len(phrase) < _WEAK_BELOW_CHARS:
@@ -2269,7 +2279,7 @@ def _cmd_seal_listing(args, prog: str) -> int:
 
 
 def _cmd_rm(args, prog: str) -> int:
-    if _store_for(args).remove_item(args.item_id):
+    if _store_for(args, writes=True).remove_item(args.item_id):
         print(f"removed {args.item_id}")
         try:
             _binding_record(_vault_dir(args.vault, os.environ)).forget(args.item_id)

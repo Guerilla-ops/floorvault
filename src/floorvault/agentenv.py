@@ -30,6 +30,7 @@ __all__ = [
     "CODE_INJECTION_ENV_NAMES",
     "CODE_INJECTION_ENV_PREFIXES",
     "CUSTODY_ENV_NAMES",
+    "HELPER_PROGRAM_ENV_NAMES",
     "KEY_POINTER_ENV_NAMES",
     "EnvFile",
     "EnvFileLine",
@@ -47,6 +48,7 @@ __all__ = [
     "render_env_file_without",
     "resolve",
     "select_field",
+    "without_helper_programs",
 ]
 
 REF_SCHEMES = ("fv", "hv")
@@ -131,31 +133,56 @@ CODE_INJECTION_ENV_NAMES = frozenset(
         "NPM_CONFIG_NODE_OPTIONS",
         "NPM_CONFIG_SCRIPT_SHELL",
         "NPM_CONFIG_PREFIX",
-        # Git variables that execute commands, load hooks/helpers, or inject
-        # config (e.g. core.sshCommand, core.pager, credential.helper, aliases).
+        # Git runs the program a variable names in place of a helper, and reads
+        # configuration from the environment: GIT_SSH_COMMAND runs with the
+        # child's variables, token included, and GIT_CONFIG_COUNT with
+        # GIT_CONFIG_KEY_<n>/GIT_CONFIG_VALUE_<n> injects config directly (see
+        # the GIT_CONFIG prefix below). Proxy settings are left alone, as above;
+        # the CA settings that would let a proxy read a token are refused.
+        # Editors, pagers and askpass programs are in HELPER_PROGRAM_ENV_NAMES.
         "GIT_SSH",
         "GIT_SSH_COMMAND",
         "GIT_PROXY_COMMAND",
-        "GIT_ASKPASS",
-        "SSH_ASKPASS",
-        "GIT_EDITOR",
-        "GIT_SEQUENCE_EDITOR",
-        "GIT_PAGER",
         "GIT_EXTERNAL_DIFF",
         "GIT_EXEC_PATH",
         "GIT_TEMPLATE_DIR",
-        "GIT_CONFIG",
-        "GIT_CONFIG_GLOBAL",
-        "GIT_CONFIG_SYSTEM",
-        "GIT_CONFIG_PARAMETERS",
-        "GIT_CONFIG_COUNT",
-        # PAGER, EDITOR and VISUAL are left out on purpose: most shells export
-        # them, so listing them would refuse bound items for nearly everyone,
-        # including agents that never start a pager or editor. Git's own
-        # GIT_PAGER and GIT_EDITOR above are rarely set and stay listed.
+        # Which repository, worktree and object store git uses; config and
+        # hooks are read from there.
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_SSL_CAINFO",
+        "GIT_SSL_CAPATH",
+        "GIT_SSL_NO_VERIFY",
     }
 )
-CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+# Every GIT_CONFIG* name is a configuration source for git (GIT_CONFIG_COUNT,
+# GIT_CONFIG_KEY_<n>, GIT_CONFIG_VALUE_<n>, GIT_CONFIG_PARAMETERS, GIT_CONFIG_GLOBAL,
+# GIT_CONFIG_SYSTEM, GIT_CONFIG_NOSYSTEM, and GIT_CONFIG itself).
+CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG")
+
+# Programs git and pagers start on the user's behalf, with the child's variables,
+# token included. They are as dangerous as the names above, but ordinary systems set
+# them: most shells export EDITOR or PAGER, distributions export LESSOPEN, VS Code's
+# terminal sets both askpass names and coding agents set GIT_EDITOR. Refusing them
+# would refuse bound items there, so `run` leaves them out of the child's environment
+# instead, and git and the pager fall back to their defaults.
+HELPER_PROGRAM_ENV_NAMES = frozenset(
+    {
+        "EDITOR",
+        "VISUAL",
+        "PAGER",
+        # less runs these on what it shows; "|-" applies LESSOPEN to a pipe,
+        # so `git log` is enough.
+        "LESSOPEN",
+        "LESSCLOSE",
+        "GIT_EDITOR",
+        "GIT_SEQUENCE_EDITOR",
+        "GIT_PAGER",
+        "GIT_ASKPASS",
+        "SSH_ASKPASS",
+    }
+)
 
 _ITEM_ID = r"[A-Za-z0-9._-]{1,128}"
 _REF = re.compile(
@@ -566,6 +593,16 @@ def code_injection_variables(env: Mapping[str, str]) -> list[str]:
         ):
             found.append(name)
     return sorted(found)
+
+
+def without_helper_programs(env: Mapping[str, str]) -> dict[str, str]:
+    """``env`` without the variables that name an editor, pager or askpass program.
+
+    Compared case-insensitively, like :func:`code_injection_variables`.
+    """
+    return {
+        name: value for name, value in env.items() if name.upper() not in HELPER_PROGRAM_ENV_NAMES
+    }
 
 
 def command_allowed(command: Sequence[str], allowed: Iterable[Sequence[str]]) -> bool:

@@ -256,7 +256,8 @@ proof of a plaintext-recovery attack.
   references. `floorvault secrets allow` binds an item to exact command lines
   (absolute program path and arguments), and `run` then refuses to start any
   other command with it, or one whose environment sets a listed code-loading
-  variable such as `LD_PRELOAD` or `NODE_OPTIONS`. The binding is sealed with
+  variable such as `LD_PRELOAD` or `NODE_OPTIONS`; variables that name an editor,
+  pager or askpass program are left out of that command's environment. The binding is sealed with
   the item but is a guardrail, not a boundary: code running as the same user
   can clear it, a bound interpreter or launcher runs whatever its arguments
   load, and older readers ignore it. The Hermes plugin resolves a bound item only
