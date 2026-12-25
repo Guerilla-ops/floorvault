@@ -1963,6 +1963,35 @@ MUTATIONS: tuple[Mutation, ...] = (
         "code_injection_variables(env)  # MUTANT",
         "LD_PRELOAD=fv:x no longer blocks a bound item: the reference sets the variable unchecked",
     ),
+    # Editors, pagers and askpass programs run with the bound token (#155).
+    Mutation(
+        "GIT-1",
+        "src/floorvault/agent_cli.py",
+        "        env = without_helper_programs(env)\n",
+        "        pass  # MUTANT\n",
+        "A bound git commit starts the program EDITOR names with the token in its environment",
+    ),
+    Mutation(
+        "GIT-2",
+        "src/floorvault/agent_cli.py",
+        "    return None if problems else bound\n",
+        "    return None if problems else []  # MUTANT\n",
+        "run no longer knows an item is bound, so EDITOR, PAGER and GIT_ASKPASS reach the command",
+    ),
+    Mutation(
+        "GIT-3",
+        "src/floorvault/agentenv.py",
+        '        "LESSOPEN",\n',
+        "        # MUTANT: LESSOPEN kept\n",
+        "git log pages through less, which runs LESSOPEN with the bound token in its environment",
+    ),
+    Mutation(
+        "GIT-4",
+        "src/floorvault/agentenv.py",
+        "if name.upper() not in HELPER_PROGRAM_ENV_NAMES",
+        "if name not in HELPER_PROGRAM_ENV_NAMES  # MUTANT",
+        "Helper variables are matched by exact case, so git_askpass reaches git on Windows",
+    ),
     Mutation(
         "AUD-25",
         "src/floorvault/agent_cli.py",

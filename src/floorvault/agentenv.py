@@ -30,6 +30,7 @@ __all__ = [
     "CODE_INJECTION_ENV_NAMES",
     "CODE_INJECTION_ENV_PREFIXES",
     "CUSTODY_ENV_NAMES",
+    "HELPER_PROGRAM_ENV_NAMES",
     "KEY_POINTER_ENV_NAMES",
     "EnvFile",
     "EnvFileLine",
@@ -47,6 +48,7 @@ __all__ = [
     "render_env_file_without",
     "resolve",
     "select_field",
+    "without_helper_programs",
 ]
 
 REF_SCHEMES = ("fv", "hv")
@@ -137,13 +139,11 @@ CODE_INJECTION_ENV_NAMES = frozenset(
         # GIT_CONFIG_KEY_<n>/GIT_CONFIG_VALUE_<n> injects config directly (see
         # the GIT_CONFIG prefix below). Proxy settings are left alone, as above;
         # the CA settings that would let a proxy read a token are refused.
+        # Editors, pagers and askpass programs are in HELPER_PROGRAM_ENV_NAMES.
         "GIT_SSH",
         "GIT_SSH_COMMAND",
-        "GIT_ASKPASS",
         "GIT_PROXY_COMMAND",
         "GIT_EXTERNAL_DIFF",
-        "GIT_PAGER",
-        "GIT_EDITOR",
         "GIT_EXEC_PATH",
         "GIT_TEMPLATE_DIR",
         # Which repository, worktree and object store git uses; config and
@@ -160,6 +160,29 @@ CODE_INJECTION_ENV_NAMES = frozenset(
 # GIT_CONFIG_KEY_<n>, GIT_CONFIG_VALUE_<n>, GIT_CONFIG_PARAMETERS, GIT_CONFIG_GLOBAL,
 # GIT_CONFIG_SYSTEM, GIT_CONFIG_NOSYSTEM, and GIT_CONFIG itself).
 CODE_INJECTION_ENV_PREFIXES = ("DYLD_", "GIT_CONFIG")
+
+# Programs git and pagers start on the user's behalf, with the child's variables,
+# token included. They are as dangerous as the names above, but ordinary systems set
+# them: most shells export EDITOR or PAGER, distributions export LESSOPEN, VS Code's
+# terminal sets both askpass names and coding agents set GIT_EDITOR. Refusing them
+# would refuse bound items there, so `run` leaves them out of the child's environment
+# instead, and git and the pager fall back to their defaults.
+HELPER_PROGRAM_ENV_NAMES = frozenset(
+    {
+        "EDITOR",
+        "VISUAL",
+        "PAGER",
+        # less runs these on what it shows; "|-" applies LESSOPEN to a pipe,
+        # so `git log` is enough.
+        "LESSOPEN",
+        "LESSCLOSE",
+        "GIT_EDITOR",
+        "GIT_SEQUENCE_EDITOR",
+        "GIT_PAGER",
+        "GIT_ASKPASS",
+        "SSH_ASKPASS",
+    }
+)
 
 _ITEM_ID = r"[A-Za-z0-9._-]{1,128}"
 _REF = re.compile(
@@ -570,6 +593,16 @@ def code_injection_variables(env: Mapping[str, str]) -> list[str]:
         ):
             found.append(name)
     return sorted(found)
+
+
+def without_helper_programs(env: Mapping[str, str]) -> dict[str, str]:
+    """``env`` without the variables that name an editor, pager or askpass program.
+
+    Compared case-insensitively, like :func:`code_injection_variables`.
+    """
+    return {
+        name: value for name, value in env.items() if name.upper() not in HELPER_PROGRAM_ENV_NAMES
+    }
 
 
 def command_allowed(command: Sequence[str], allowed: Iterable[Sequence[str]]) -> bool:

@@ -392,10 +392,12 @@ def test_render_without_deletes_whole_lines_and_keeps_the_rest(tmp_path):
         "OPENSSL_MODULES",
         "OPENSSL_ENGINES",
         # git runs a program or reads config from these, in the child's environment
+        "GIT_SSH",
         "GIT_SSH_COMMAND",
-        "GIT_ASKPASS",
+        "GIT_PROXY_COMMAND",
+        "GIT_EXTERNAL_DIFF",
         "GIT_EXEC_PATH",
-        "GIT_PAGER",
+        "GIT_TEMPLATE_DIR",
         "GIT_DIR",
         "GIT_SSL_CAINFO",
         "GIT_CONFIG_COUNT",
@@ -409,3 +411,30 @@ def test_variables_that_run_code_in_a_bound_command_are_flagged(name):
 
     assert code_injection_variables({name: "x", "PATH": "/bin"}) == [name]
     assert code_injection_variables({name.lower(): "x"}) == [name.lower()]
+
+
+def test_helper_programs_are_removed_not_refused():
+    # Ordinary shells, VS Code's terminal and coding agents set these, so refusing
+    # them would refuse bound items there. `run` leaves them out instead.
+    from floorvault.agentenv import (
+        HELPER_PROGRAM_ENV_NAMES,
+        code_injection_variables,
+        without_helper_programs,
+    )
+
+    assert HELPER_PROGRAM_ENV_NAMES == {
+        "EDITOR",
+        "VISUAL",
+        "PAGER",
+        "LESSOPEN",
+        "LESSCLOSE",
+        "GIT_EDITOR",
+        "GIT_SEQUENCE_EDITOR",
+        "GIT_PAGER",
+        "GIT_ASKPASS",
+        "SSH_ASKPASS",
+    }
+    kept = {"PATH": "/bin", "HOME": "/home/u", "LESS": "FRX", "EDITOR_THEME": "dark"}
+    for name in HELPER_PROGRAM_ENV_NAMES:
+        assert code_injection_variables({name: "x"}) == []
+        assert without_helper_programs({**kept, name: "x", name.lower(): "x"}) == kept
