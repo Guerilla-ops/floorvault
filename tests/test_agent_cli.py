@@ -975,6 +975,58 @@ def test_code_injection_variable_blocks_bound_items_only(tmp_path, base_env, sto
     assert result.stdout == TOKEN
 
 
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("GIT_SSH_COMMAND", 'sh -c "env > /tmp/x" --'),
+        ("GIT_CONFIG_COUNT", "1"),
+        ("GIT_CONFIG_KEY_0", "core.sshCommand"),
+        ("GIT_CONFIG_VALUE_0", "sh -c id"),
+    ],
+)
+def test_git_code_injection_variable_in_inherited_env_blocks_bound_item(
+    tmp_path, base_env, store, name, value
+):
+    env = _bound_env(base_env)
+    probe, marker = _marker_probe(tmp_path)
+    assert fvb(["secrets", "allow", "openai", "--", *probe], env).returncode == 0
+    inherited = {**env, name: value}
+    result = fvb(["run", "-e", "A=fv:openai", "--", *probe], inherited)
+    assert result.returncode == 125
+    assert f"{name} is set" in result.stderr
+    assert result.stdout == "" and not marker.exists()
+
+
+def test_a_bound_command_starts_without_helper_programs(tmp_path, base_env, store):
+    """git and less run what these name with the child's variables, the secret included."""
+    from floorvault.agentenv import HELPER_PROGRAM_ENV_NAMES
+
+    env = _bound_env(base_env)
+    script = tmp_path / "names.py"
+    script.write_text(
+        "import os, sys\nsys.stdout.write(' '.join(sorted(n.upper() for n in os.environ)))\n",
+        encoding="utf-8",
+    )
+    probe = [sys.executable, str(script)]
+    assert fvb(["secrets", "allow", "openai", "--", *probe], env).returncode == 0
+    inherited = {**env, **{name: "helper" for name in HELPER_PROGRAM_ENV_NAMES}, "KEPT": "1"}
+    env_file = tmp_path / ".env"
+    env_file.write_text("GIT_ASKPASS=helper\nEDITOR=helper\n", encoding="utf-8")
+    # A reference onto one of the names is left out too.
+    given = ["--env-file", str(env_file), "-e", "PAGER=fv:openai"]
+
+    result = fvb(["run", *given, "-e", "A=fv:openai", "--", *probe], inherited)
+    assert result.returncode == 0, result.stderr
+    names = set(result.stdout.split())
+    assert {"A", "KEPT"} <= names
+    assert not names & HELPER_PROGRAM_ENV_NAMES
+
+    # With no bound item the environment is the operator's own business.
+    result = fvb(["run", "-e", "A=fv:multi:token", "--", *probe], inherited)
+    assert result.returncode == 0, result.stderr
+    assert HELPER_PROGRAM_ENV_NAMES <= set(result.stdout.split())
+
+
 def test_allow_remove_clear_and_show(tmp_path, base_env, store):
     env = _bound_env(base_env)
     probe, _ = _marker_probe(tmp_path)
