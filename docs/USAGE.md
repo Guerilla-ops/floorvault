@@ -566,13 +566,22 @@ floorvault secrets allow github-pat --accept  # trust a change made outside this
   `PYTHONUSERBASE`, `PYTHONPYCACHEPREFIX`, `PERL5OPT`, `RUBYOPT`, `BASH_ENV`,
   `SHELLOPTS`, `PS4`, `GCONV_PATH`, `OPENSSL_CONF`, `JAVA_TOOL_OPTIONS`,
   package-index variables for pip and uv, npm's registry, config-file and
-  TLS settings, and git's helper programs and configuration (`GIT_SSH_COMMAND`,
-  `GIT_ASKPASS`, `GIT_CONFIG_*`, `GIT_DIR`) (`agentenv.CODE_INJECTION_ENV_NAMES`
-  has the full list). Unset
-  them for that command. The list is best effort: `HOME`, `PATH` and a
+  TLS settings, and git's transport, location and configuration
+  (`GIT_SSH_COMMAND`, `GIT_EXEC_PATH`, `GIT_CONFIG_*`, `GIT_DIR`)
+  (`agentenv.CODE_INJECTION_ENV_NAMES` and `CODE_INJECTION_ENV_PREFIXES` have the
+  full list). Unset them for that command. The list is best effort: `HOME`, `PATH` and a
   program's own configuration files can steer it too, as can exported shell
   functions (`BASH_FUNC_*`) and package caches (`NPM_CONFIG_CACHE`,
   `UV_CACHE_DIR`), which are not refused because ordinary systems set them.
+- **Editors, pagers and askpass programs are left out.** Git starts the program
+  that `EDITOR`, `VISUAL`, `PAGER`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`,
+  `GIT_PAGER`, `GIT_ASKPASS` or `SSH_ASKPASS` names, and `less` the one in
+  `LESSOPEN` or `LESSCLOSE`, with the secret in its environment. Ordinary shells
+  and VS Code's terminal set several of these, so a command that gets a bound item
+  starts without them instead of being refused, whether they were inherited, set
+  in an env file or named in `-e`. Git then uses its own configuration or its
+  defaults: `core.editor`, `core.pager`, `core.askPass` and a credential helper
+  still work, because they are in files rather than in the environment.
 - **Removing the last command line** is refused; use `--clear`, so widening an
   item to every command is always explicit.
 - **Interpreters and launchers.** Binding `npx -y <package>` or
